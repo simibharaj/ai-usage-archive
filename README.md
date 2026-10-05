@@ -22,4 +22,4 @@ I use it to write [AI I.M.O.](https://aiimo.substack.com), a Substack about what
 - **Nothing is published or sent automatically.**
 
 ## Status
-Working daily for personal use. This repository contains the design, templates and a sample dashboard. It does **not** contain any of my conversations, images, account identifiers or real usage numbers.
+Personal-use project, still being hardened. ChatGPT and Claude chats are read automatically from my own logged-in sessions. Gemini, Perplexity and Polar are harder: some pages do not expose text, so they are read more slowly or from exports, and the pipeline now marks a platform `not read` instead of reporting "no new activity" when it cannot see it. Gemini totals are treated as unverified until checked against its activity page. This repository contains the design, templates and a sample dashboard. It does **not** contain any of my conversations, images, account identifiers or real usage numbers.
