@@ -1,0 +1,150 @@
+"""Check archive CSV files against the headers in ``templates/``.
+
+Run from the repository root to check the bundled sample:
+    python3 validate_csv_templates.py
+
+To check a local export without uploading it:
+    python3 validate_csv_templates.py --archive-dir /path/to/export
+
+The checker reports filenames and line numbers, never CSV cell values. It uses
+only Python's standard library. Tests: ``python3 -m unittest -v test_validate_csv_templates.py``.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+from pathlib import Path
+
+REPOSITORY_ROOT = Path(__file__).resolve().parent
+
+
+def _display(path: Path, root: Path) -> str:
+    try:
+        return path.relative_to(root).as_posix()
+    except ValueError:
+        return path.name
+
+
+def _read_template(path: Path, issues: list[str], display_root: Path) -> list[str] | None:
+    label = _display(path, display_root)
+    try:
+        with path.open("r", encoding="utf-8-sig", newline="") as source:
+            reader = csv.reader(source, strict=True)
+            header = next(reader, None)
+            if not header:
+                issues.append(f"{label}: missing header row")
+                return None
+
+            normalized = [field.strip().casefold() for field in header]
+            if any(not field for field in normalized):
+                issues.append(f"{label}: header contains an empty column name")
+            if len(normalized) != len(set(normalized)):
+                issues.append(f"{label}: header contains duplicate column names")
+
+            for row in reader:
+                if row and any(field.strip() for field in row):
+                    issues.append(f"{label}: template should contain a header only")
+                    break
+            return header
+    except (OSError, UnicodeError, csv.Error) as error:
+        issues.append(f"{label}: could not read CSV ({type(error).__name__})")
+        return None
+
+
+def _archive_files(archive_dir: Path, templates_dir: Path) -> list[Path]:
+    template_root = templates_dir.resolve()
+    files = []
+    for path in sorted(archive_dir.rglob("*.csv")):
+        if not path.is_file():
+            continue
+        try:
+            path.resolve().relative_to(template_root)
+        except ValueError:
+            files.append(path)
+    return files
+
+
+def validate_archive(templates_dir: Path, archive_dir: Path) -> tuple[list[str], int, int]:
+    """Return issues and the counts of readable templates and archive CSVs."""
+    issues: list[str] = []
+    if not templates_dir.is_dir():
+        return [f"templates directory not found: {templates_dir.name}"], 0, 0
+    if not archive_dir.is_dir():
+        return [f"archive directory not found: {archive_dir.name}"], 0, 0
+
+    template_paths = sorted(templates_dir.glob("*.csv"))
+    if not template_paths:
+        issues.append("templates directory contains no CSV files")
+    schemas: dict[str, list[str]] = {}
+    for path in template_paths:
+        header = _read_template(path, issues, templates_dir)
+        if header is not None:
+            schemas[path.name] = header
+
+    data_files = _archive_files(archive_dir, templates_dir)
+    if not data_files:
+        issues.append("archive directory contains no CSV files")
+
+    for path in data_files:
+        template_name = path.name
+        if template_name.startswith("sample_"):
+            template_name = template_name[len("sample_"):]
+        expected = schemas.get(template_name)
+        label = _display(path, archive_dir)
+        if expected is None:
+            issues.append(f"{label}: no matching template found")
+            continue
+
+        try:
+            with path.open("r", encoding="utf-8-sig", newline="") as source:
+                reader = csv.reader(source, strict=True)
+                header = next(reader, None)
+                if not header:
+                    issues.append(f"{label}: missing header row")
+                    continue
+                if header != expected:
+                    issues.append(f"{label}: header does not match template {template_name}")
+                for row in reader:
+                    if not row or not any(field.strip() for field in row):
+                        continue
+                    if len(row) != len(expected):
+                        issues.append(
+                            f"{label}: line {reader.line_num} has {len(row)} columns; "
+                            f"expected {len(expected)}"
+                        )
+        except (OSError, UnicodeError, csv.Error) as error:
+            issues.append(f"{label}: could not read CSV ({type(error).__name__})")
+
+    return issues, len(schemas), len(data_files)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--templates-dir",
+        type=Path,
+        default=REPOSITORY_ROOT / "templates",
+        help="directory containing one header-only CSV template per archive tab",
+    )
+    parser.add_argument(
+        "--archive-dir",
+        type=Path,
+        default=REPOSITORY_ROOT / "dashboard",
+        help="directory containing exported CSV files (default: bundled dashboard sample)",
+    )
+    args = parser.parse_args()
+
+    issues, template_count, file_count = validate_archive(args.templates_dir, args.archive_dir)
+    if issues:
+        for issue in issues:
+            print(f"ERROR: {issue}")
+        print(f"CSV check failed: {len(issues)} issue(s).")
+        return 1
+
+    print(f"CSV check passed: {template_count} template(s), {file_count} archive CSV file(s).")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

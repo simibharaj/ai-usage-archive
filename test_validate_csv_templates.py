@@ -1,0 +1,103 @@
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+from validate_csv_templates import validate_archive
+
+REPOSITORY_ROOT = Path(__file__).resolve().parent
+
+
+class ValidateArchiveTests(unittest.TestCase):
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp_dir.name)
+        self.templates = self.root / "templates"
+        self.archive = self.root / "export"
+        self.templates.mkdir()
+        self.archive.mkdir()
+        (self.templates / "sessions.csv").write_text("date,project\n", encoding="utf-8")
+
+    def tearDown(self):
+        self.temp_dir.cleanup()
+
+    def test_bundled_templates_and_dashboard_sample_pass(self):
+        issues, template_count, file_count = validate_archive(
+            REPOSITORY_ROOT / "templates", REPOSITORY_ROOT / "dashboard"
+        )
+        self.assertEqual([], issues)
+        self.assertEqual(6, template_count)
+        self.assertEqual(1, file_count)
+
+    def test_matching_export_passes_and_quoted_commas_are_supported(self):
+        (self.archive / "sessions.csv").write_text(
+            'date,project\n2026-01-01,"research, notes"\n', encoding="utf-8"
+        )
+        issues, _, _ = validate_archive(self.templates, self.archive)
+        self.assertEqual([], issues)
+
+    def test_sample_prefix_maps_to_template_name(self):
+        (self.archive / "sample_sessions.csv").write_text(
+            "date,project\n2026-01-01,example\n", encoding="utf-8"
+        )
+        issues, _, _ = validate_archive(self.templates, self.archive)
+        self.assertEqual([], issues)
+
+    def test_mismatched_header_is_reported_without_cell_values(self):
+        (self.archive / "sessions.csv").write_text(
+            "project,date\nfictional-value,2026-01-01\n", encoding="utf-8"
+        )
+        issues, _, _ = validate_archive(self.templates, self.archive)
+        self.assertTrue(any("header does not match" in issue for issue in issues))
+        self.assertNotIn("fictional-value", " ".join(issues))
+
+    def test_row_with_wrong_column_count_reports_line_number(self):
+        (self.archive / "sessions.csv").write_text(
+            "date,project\n2026-01-01,example,extra\n", encoding="utf-8"
+        )
+        issues, _, _ = validate_archive(self.templates, self.archive)
+        self.assertTrue(any("line 2 has 3 columns; expected 2" in issue for issue in issues))
+
+    def test_duplicate_template_columns_are_reported(self):
+        (self.templates / "sessions.csv").write_text("date,Date\n", encoding="utf-8")
+        (self.archive / "sessions.csv").write_text("date,Date\n", encoding="utf-8")
+        issues, _, _ = validate_archive(self.templates, self.archive)
+        self.assertTrue(any("duplicate column names" in issue for issue in issues))
+
+    def test_unknown_csv_file_is_reported(self):
+        (self.archive / "unmapped.csv").write_text("field\nvalue\n", encoding="utf-8")
+        issues, _, _ = validate_archive(self.templates, self.archive)
+        self.assertTrue(any("no matching template found" in issue for issue in issues))
+
+    def test_utf8_bom_is_accepted(self):
+        (self.archive / "sessions.csv").write_text(
+            "\ufeffdate,project\n2026-01-01,example\n", encoding="utf-8"
+        )
+        issues, _, _ = validate_archive(self.templates, self.archive)
+        self.assertEqual([], issues)
+
+    def test_cli_returns_nonzero_and_does_not_print_csv_values(self):
+        (self.archive / "sessions.csv").write_text(
+            "date,project\n2026-01-01,fictional-value,extra\n", encoding="utf-8"
+        )
+        result = subprocess.run(
+            [
+                sys.executable,
+                str(REPOSITORY_ROOT / "validate_csv_templates.py"),
+                "--templates-dir",
+                str(self.templates),
+                "--archive-dir",
+                str(self.archive),
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(1, result.returncode)
+        self.assertIn("line 2 has 3 columns; expected 2", result.stdout)
+        self.assertNotIn("fictional-value", result.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()
