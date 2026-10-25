@@ -2,6 +2,24 @@
 
 Goal: collect new AI work every day so writing never starts with hunting for examples. Collect and organize only.
 
+## At a glance
+
+```mermaid
+flowchart TD
+  source["AI conversations<br/>and official exports"] --> state["Load saved timestamps<br/>and Session links"]
+  state --> review["Read each platform independently:<br/>keep project work, skip personal chats"]
+  review --> merge["Deduplicate and merge<br/>one episode across platforms"]
+  merge --> archive["Update affected tabs:<br/>Sessions, Her Words, Media, Lanes"]
+  archive --> dashboard["Recount Dashboard metrics"]
+  review -->|read failed| retry["Log unavailable;<br/>keep last successful timestamp"]
+  retry --> next["Retry from saved state next run"]
+  archive --> log["Append one Run Log row<br/>per platform"]
+  dashboard --> log
+  log --> summary["Write the five-line run summary"]
+```
+
+This diagram summarizes the documented workflow. The public repository contains the method, templates, and a sample dashboard—not conversation archives or a runnable collector. Nothing is published or sent automatically.
+
 ## Archive tabs
 - **Sessions:** date | platform(s) | project | what happened | decision / outcome | link
 - **Her Words:** verbatim line | date | project | lane | starred (starred is left blank for the human)
