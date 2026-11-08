@@ -34,7 +34,7 @@ This diagram summarizes the documented workflow. The public repository contains 
 3. For each platform, independently: list conversations updated since the last run, keep project-related ones, skip personal ones, record decisions, artifacts, failures and discoveries, and copy the human's own opinions verbatim. A failure on one platform is logged and does not stop the others.
 4. Merge duplicate episodes across platforms into one Sessions row; note which models were used and why the switch happened.
 5. Sort episodes into lanes, reusing existing lanes before creating new ones. Update "evidence so far" and "what is missing" using only facts in the rows.
-6. Update dashboard counts (prompts counted, conversations, platforms) in the fixed four-column format. A platform that failed shows Unavailable instead of a guess.
+6. Update dashboard counts (prompts counted, conversations, platforms) in the fixed four-column format. A platform that failed shows Unavailable instead of a guess. For count mismatches, use the [count reconciliation guide](COUNT_RECONCILIATION.md).
 7. Append one Run Log row per platform and advance a platform's timestamp only if it was actually read.
 8. Finish with a five-line summary: what was added, new lanes, what failed.
 
