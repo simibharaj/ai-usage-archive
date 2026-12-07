@@ -6,6 +6,8 @@ Run from the repository root to check the bundled sample:
 To check a local export without uploading it:
     python3 validate_csv_templates.py --archive-dir /path/to/export
 
+Add ``--json`` for a machine-readable report (``ok``, counts, ``issues``).
+
 The checker reports filenames and line numbers, never CSV cell values. It uses
 only Python's standard library. Tests: ``python3 -m unittest -v test_validate_csv_templates.py``.
 """
@@ -14,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import json
 from pathlib import Path
 
 REPOSITORY_ROOT = Path(__file__).resolve().parent
@@ -119,7 +122,7 @@ def validate_archive(templates_dir: Path, archive_dir: Path) -> tuple[list[str],
     return issues, len(schemas), len(data_files)
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--templates-dir",
@@ -133,9 +136,22 @@ def main() -> int:
         default=REPOSITORY_ROOT / "dashboard",
         help="directory containing exported CSV files (default: bundled dashboard sample)",
     )
-    args = parser.parse_args()
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        help="print one machine-readable JSON report (for CI or other scripts) instead of text",
+    )
+    args = parser.parse_args(argv)
 
     issues, template_count, file_count = validate_archive(args.templates_dir, args.archive_dir)
+    if args.json:
+        print(json.dumps({
+            "ok": not issues,
+            "templates": template_count,
+            "archive_files": file_count,
+            "issues": issues,
+        }, indent=2))
+        return 1 if issues else 0
     if issues:
         for issue in issues:
             print(f"ERROR: {issue}")

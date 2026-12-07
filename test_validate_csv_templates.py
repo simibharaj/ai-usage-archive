@@ -98,6 +98,42 @@ class ValidateArchiveTests(unittest.TestCase):
         self.assertIn("line 2 has 3 columns; expected 2", result.stdout)
         self.assertNotIn("fictional-value", result.stdout)
 
+    def test_json_report_is_machine_readable_and_omits_cell_values(self):
+        import contextlib
+        import io
+        import json
+        from validate_csv_templates import main
+
+        (self.archive / "sessions.csv").write_text(
+            "date,project\n2026-01-01,fictional-value,extra\n", encoding="utf-8"
+        )
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = main([
+                "--templates-dir", str(self.templates),
+                "--archive-dir", str(self.archive),
+                "--json",
+            ])
+        report = json.loads(out.getvalue())
+        self.assertEqual(1, code)
+        self.assertFalse(report["ok"])
+        self.assertEqual(1, report["templates"])
+        self.assertEqual(1, report["archive_files"])
+        self.assertEqual(1, len(report["issues"]))
+        self.assertNotIn("fictional-value", out.getvalue())
+
+    def test_json_report_passes_for_bundled_sample(self):
+        import contextlib
+        import io
+        import json
+        from validate_csv_templates import main
+
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = main(["--json"])
+        self.assertEqual(0, code)
+        self.assertTrue(json.loads(out.getvalue())["ok"])
+
 
 if __name__ == "__main__":
     unittest.main()
