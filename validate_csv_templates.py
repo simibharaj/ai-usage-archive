@@ -55,6 +55,21 @@ def _read_template(path: Path, issues: list[str], display_root: Path) -> list[st
         return None
 
 
+def _describe_header_difference(header: list[str], expected: list[str]) -> str:
+    """Name missing, unexpected or reordered columns. Column names come from the
+    templates and export headers, never from data rows."""
+    missing = [name for name in expected if name not in header]
+    extra = [name for name in header if name not in expected]
+    parts = []
+    if missing:
+        parts.append("missing " + ", ".join(repr(name) for name in missing))
+    if extra:
+        parts.append("unexpected " + ", ".join(repr(name) for name in extra))
+    if not parts and sorted(header) == sorted(expected):
+        parts.append("same columns in a different order")
+    return f" ({'; '.join(parts)})" if parts else ""
+
+
 def _archive_files(archive_dir: Path, templates_dir: Path) -> list[Path]:
     template_root = templates_dir.resolve()
     files = []
@@ -107,7 +122,10 @@ def validate_archive(templates_dir: Path, archive_dir: Path) -> tuple[list[str],
                     issues.append(f"{label}: missing header row")
                     continue
                 if header != expected:
-                    issues.append(f"{label}: header does not match template {template_name}")
+                    issues.append(
+                        f"{label}: header does not match template {template_name}"
+                        + _describe_header_difference(header, expected)
+                    )
                 for row in reader:
                     if not row or not any(field.strip() for field in row):
                         continue

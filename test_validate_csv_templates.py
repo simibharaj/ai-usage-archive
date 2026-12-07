@@ -98,6 +98,19 @@ class ValidateArchiveTests(unittest.TestCase):
         self.assertIn("line 2 has 3 columns; expected 2", result.stdout)
         self.assertNotIn("fictional-value", result.stdout)
 
+    def test_header_mismatch_names_missing_and_unexpected_columns(self):
+        (self.archive / "sessions.csv").write_text("date,proj,notes\n", encoding="utf-8")
+        issues, _, _ = validate_archive(self.templates, self.archive)
+        self.assertEqual(1, len(issues))
+        self.assertIn("missing 'project'", issues[0])
+        self.assertIn("unexpected 'proj', 'notes'", issues[0])
+
+    def test_header_mismatch_reports_reordered_columns(self):
+        (self.archive / "sessions.csv").write_text("project,date\n", encoding="utf-8")
+        issues, _, _ = validate_archive(self.templates, self.archive)
+        self.assertEqual(1, len(issues))
+        self.assertIn("same columns in a different order", issues[0])
+
     def test_json_report_is_machine_readable_and_omits_cell_values(self):
         import contextlib
         import io
