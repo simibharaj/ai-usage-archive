@@ -8,8 +8,9 @@ To check a local export without uploading it:
 
 Add ``--json`` for a machine-readable report (``ok``, counts, ``issues``).
 
-The checker reports filenames and line numbers, never CSV cell values. It uses
-only Python's standard library. Tests: ``python3 -m unittest -v test_validate_csv_templates.py``.
+The checker reports filenames and line numbers, never CSV cell values, and does not follow
+symbolic links in the selected archive. It uses only Python's standard library.
+Tests: ``python3 -m unittest -v test_validate_csv_templates.py``.
 """
 
 from __future__ import annotations
@@ -70,16 +71,23 @@ def _describe_header_difference(header: list[str], expected: list[str]) -> str:
     return f" ({'; '.join(parts)})" if parts else ""
 
 
-def _archive_files(archive_dir: Path, templates_dir: Path) -> list[Path]:
+def _archive_files(archive_dir: Path, templates_dir: Path, issues: list[str]) -> list[Path]:
+    archive_root = archive_dir.resolve()
     template_root = templates_dir.resolve()
     files = []
     for path in sorted(archive_dir.rglob("*.csv")):
+        if path.is_symlink():
+            issues.append(f"{_display(path, archive_dir)}: symbolic links are not allowed")
+            continue
         if not path.is_file():
             continue
-        try:
-            path.resolve().relative_to(template_root)
-        except ValueError:
-            files.append(path)
+        resolved = path.resolve()
+        if not resolved.is_relative_to(archive_root):
+            issues.append(f"{_display(path, archive_dir)}: file resolves outside the archive directory")
+            continue
+        if resolved.is_relative_to(template_root):
+            continue
+        files.append(path)
     return files
 
 
@@ -100,7 +108,7 @@ def validate_archive(templates_dir: Path, archive_dir: Path) -> tuple[list[str],
         if header is not None:
             schemas[path.name] = header
 
-    data_files = _archive_files(archive_dir, templates_dir)
+    data_files = _archive_files(archive_dir, templates_dir, issues)
     if not data_files:
         issues.append("archive directory contains no CSV files")
 
