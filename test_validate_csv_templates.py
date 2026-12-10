@@ -37,6 +37,15 @@ class ValidateArchiveTests(unittest.TestCase):
         issues, _, _ = validate_archive(self.templates, self.archive)
         self.assertEqual([], issues)
 
+    def test_uppercase_csv_extension_matches_template(self):
+        (self.archive / "sessions.CSV").write_text(
+            "date,project\n2026-01-01,example\n", encoding="utf-8"
+        )
+        issues, template_count, file_count = validate_archive(self.templates, self.archive)
+        self.assertEqual([], issues)
+        self.assertEqual(1, template_count)
+        self.assertEqual(1, file_count)
+
     def test_sample_prefix_maps_to_template_name(self):
         (self.archive / "sample_sessions.csv").write_text(
             "date,project\n2026-01-01,example\n", encoding="utf-8"

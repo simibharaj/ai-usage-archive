@@ -77,10 +77,10 @@ def _archive_files(archive_dir: Path, templates_dir: Path, issues: list[str]) ->
     files = []
     for path in sorted(archive_dir.rglob("*")):
         if path.is_symlink():
-            if path.is_dir() or path.suffix == ".csv":
+            if path.is_dir() or path.suffix.casefold() == ".csv":
                 issues.append(f"{_display(path, archive_dir)}: symbolic links are not allowed")
             continue
-        if path.suffix != ".csv" or not path.is_file():
+        if path.suffix.casefold() != ".csv" or not path.is_file():
             continue
         resolved = path.resolve()
         if not resolved.is_relative_to(archive_root):
@@ -114,7 +114,9 @@ def validate_archive(templates_dir: Path, archive_dir: Path) -> tuple[list[str],
         issues.append("archive directory contains no CSV files")
 
     for path in data_files:
-        template_name = path.name
+        template_name = (
+            f"{path.stem}.csv" if path.suffix.casefold() == ".csv" else path.name
+        )
         if template_name.startswith("sample_"):
             template_name = template_name[len("sample_"):]
         expected = schemas.get(template_name)
