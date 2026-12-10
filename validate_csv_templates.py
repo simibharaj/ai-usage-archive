@@ -75,11 +75,12 @@ def _archive_files(archive_dir: Path, templates_dir: Path, issues: list[str]) ->
     archive_root = archive_dir.resolve()
     template_root = templates_dir.resolve()
     files = []
-    for path in sorted(archive_dir.rglob("*.csv")):
+    for path in sorted(archive_dir.rglob("*")):
         if path.is_symlink():
-            issues.append(f"{_display(path, archive_dir)}: symbolic links are not allowed")
+            if path.is_dir() or path.suffix == ".csv":
+                issues.append(f"{_display(path, archive_dir)}: symbolic links are not allowed")
             continue
-        if not path.is_file():
+        if path.suffix != ".csv" or not path.is_file():
             continue
         resolved = path.resolve()
         if not resolved.is_relative_to(archive_root):

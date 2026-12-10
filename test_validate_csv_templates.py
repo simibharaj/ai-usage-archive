@@ -70,6 +70,22 @@ class ValidateArchiveTests(unittest.TestCase):
         issues, _, _ = validate_archive(self.templates, self.archive)
         self.assertTrue(any("no matching template found" in issue for issue in issues))
 
+    def test_archive_symlink_directory_is_reported_without_reading_target(self):
+        (self.archive / "sessions.csv").write_text(
+            "date,project\n2026-01-01,example\n", encoding="utf-8"
+        )
+        outside = self.root / "outside"
+        outside.mkdir()
+        (outside / "sessions.csv").write_text(
+            "wrong,header\nprivate-value,hidden\n", encoding="utf-8"
+        )
+        (self.archive / "linked").symlink_to(outside, target_is_directory=True)
+
+        issues, _, file_count = validate_archive(self.templates, self.archive)
+        self.assertEqual(1, file_count)
+        self.assertTrue(any("linked: symbolic links are not allowed" in issue for issue in issues))
+        self.assertNotIn("private-value", " ".join(issues))
+
     def test_archive_symlink_is_reported_without_reading_target(self):
         external = self.root / "outside.csv"
         external.write_text("date,project\nFICTIONAL_SENTINEL,hidden\n", encoding="utf-8")
