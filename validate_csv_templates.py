@@ -57,15 +57,15 @@ def _read_template(path: Path, issues: list[str], display_root: Path) -> list[st
 
 
 def _describe_header_difference(header: list[str], expected: list[str]) -> str:
-    """Name missing, unexpected or reordered columns. Column names come from the
-    templates and export headers, never from data rows."""
+    """Describe header differences without echoing export-provided column names."""
     missing = [name for name in expected if name not in header]
     extra = [name for name in header if name not in expected]
     parts = []
     if missing:
         parts.append("missing " + ", ".join(repr(name) for name in missing))
     if extra:
-        parts.append("unexpected " + ", ".join(repr(name) for name in extra))
+        noun = "column" if len(extra) == 1 else "columns"
+        parts.append(f"{len(extra)} unexpected {noun}")
     if not parts and sorted(header) == sorted(expected):
         parts.append("same columns in a different order")
     return f" ({'; '.join(parts)})" if parts else ""

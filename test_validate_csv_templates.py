@@ -161,12 +161,17 @@ class ValidateArchiveTests(unittest.TestCase):
         self.assertIn("line 2 has 3 columns; expected 2", result.stdout)
         self.assertNotIn("fictional-value", result.stdout)
 
-    def test_header_mismatch_names_missing_and_unexpected_columns(self):
-        (self.archive / "sessions.csv").write_text("date,proj,notes\n", encoding="utf-8")
+    def test_header_mismatch_counts_unexpected_columns_without_echoing_names(self):
+        untrusted_heading = "SYNTHETIC_PRIVATE_HEADING_PROBE"
+        (self.archive / "sessions.csv").write_text(
+            f"date,{untrusted_heading},notes\n", encoding="utf-8"
+        )
         issues, _, _ = validate_archive(self.templates, self.archive)
         self.assertEqual(1, len(issues))
         self.assertIn("missing 'project'", issues[0])
-        self.assertIn("unexpected 'proj', 'notes'", issues[0])
+        self.assertIn("2 unexpected columns", issues[0])
+        self.assertNotIn(untrusted_heading, issues[0])
+        self.assertNotIn("notes", issues[0])
 
     def test_header_mismatch_reports_reordered_columns(self):
         (self.archive / "sessions.csv").write_text("project,date\n", encoding="utf-8")
