@@ -95,6 +95,8 @@ def _archive_files(archive_dir: Path, templates_dir: Path, issues: list[str]) ->
 def validate_archive(templates_dir: Path, archive_dir: Path) -> tuple[list[str], int, int]:
     """Return issues and the counts of readable templates and archive CSVs."""
     issues: list[str] = []
+    if archive_dir.is_symlink():
+        return ["archive directory must not be a symbolic link"], 0, 0
     if not templates_dir.is_dir():
         return [f"templates directory not found: {templates_dir.name}"], 0, 0
     if not archive_dir.is_dir():
