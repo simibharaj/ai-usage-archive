@@ -107,7 +107,7 @@ def validate_archive(templates_dir: Path, archive_dir: Path) -> tuple[list[str],
     for path in template_paths:
         header = _read_template(path, issues, templates_dir)
         if header is not None:
-            schemas[path.name] = header
+            schemas[path.name.casefold()] = header
 
     data_files = _archive_files(archive_dir, templates_dir, issues)
     if not data_files:
@@ -117,9 +117,9 @@ def validate_archive(templates_dir: Path, archive_dir: Path) -> tuple[list[str],
         template_name = (
             f"{path.stem}.csv" if path.suffix.casefold() == ".csv" else path.name
         )
-        if template_name.startswith("sample_"):
+        if template_name.casefold().startswith("sample_"):
             template_name = template_name[len("sample_"):]
-        expected = schemas.get(template_name)
+        expected = schemas.get(template_name.casefold())
         label = _display(path, archive_dir)
         if expected is None:
             issues.append(f"{label}: no matching template found")
