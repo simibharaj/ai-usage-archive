@@ -107,6 +107,9 @@ def validate_archive(templates_dir: Path, archive_dir: Path) -> tuple[list[str],
         issues.append("templates directory contains no CSV files")
     schemas: dict[str, list[str]] = {}
     for path in template_paths:
+        if path.is_symlink():
+            issues.append(f"{_display(path, templates_dir)}: symbolic links are not allowed")
+            continue
         header = _read_template(path, issues, templates_dir)
         if header is not None:
             schemas[path.name.casefold()] = header
