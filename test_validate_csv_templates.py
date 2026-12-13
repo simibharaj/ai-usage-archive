@@ -80,6 +80,20 @@ class ValidateArchiveTests(unittest.TestCase):
         issues, _, _ = validate_archive(self.templates, self.archive)
         self.assertTrue(any("line 2 has 3 columns; expected 2" in issue for issue in issues))
 
+    def test_empty_data_record_with_extra_columns_is_reported(self):
+        (self.archive / "sessions.csv").write_text(
+            "date,project\n,,\n", encoding="utf-8"
+        )
+        issues, _, _ = validate_archive(self.templates, self.archive)
+        self.assertIn("sessions.csv: line 2 has 3 columns; expected 2", issues)
+
+    def test_template_rejects_an_empty_csv_record_after_the_header(self):
+        (self.templates / "sessions.csv").write_text(
+            "date,project\n,,\n", encoding="utf-8"
+        )
+        issues, _, _ = validate_archive(self.templates, self.archive)
+        self.assertIn("sessions.csv: template should contain a header only", issues)
+
     def test_duplicate_template_columns_are_reported(self):
         (self.templates / "sessions.csv").write_text("date,Date\n", encoding="utf-8")
         (self.archive / "sessions.csv").write_text("date,Date\n", encoding="utf-8")

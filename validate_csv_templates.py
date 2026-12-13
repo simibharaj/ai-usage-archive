@@ -47,7 +47,7 @@ def _read_template(path: Path, issues: list[str], display_root: Path) -> list[st
                 issues.append(f"{label}: header contains duplicate column names")
 
             for row in reader:
-                if row and any(field.strip() for field in row):
+                if row:
                     issues.append(f"{label}: template should contain a header only")
                     break
             return header
@@ -143,7 +143,7 @@ def validate_archive(templates_dir: Path, archive_dir: Path) -> tuple[list[str],
                         + _describe_header_difference(header, expected)
                     )
                 for row in reader:
-                    if not row or not any(field.strip() for field in row):
+                    if not row:
                         continue
                     if len(row) != len(expected):
                         issues.append(
